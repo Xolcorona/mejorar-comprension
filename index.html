@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mejorar la Comprensión Lectora</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:wght@400;700&family=DM+Sans:wght@300;400;500&display=swap');
+
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface2: #21262d;
+    --accent: #e8c547;
+    --accent2: #f0a050;
+    --text: #e6edf3;
+    --muted: #7d8590;
+    --danger: #ff6b6b;
+    --green: #4ade80;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  h1 {
+    font-family: 'Fraunces', serif;
+    font-size: clamp(1.3rem, 3vw, 1.9rem);
+    color: var(--accent);
+    text-align: center;
+    margin-bottom: 20px;
+    letter-spacing: -.3px;
+  }
+
+  /* ── PLAYER ── */
+  .player-wrap {
+    width: 100%;
+    max-width: 860px;
+    background: var(--surface);
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 24px 60px rgba(0,0,0,.65);
+    border: 1px solid #30363d;
+  }
+
+  .video-container {
+    position: relative;
+    background: #000;
+    width: 100%;
+    aspect-ratio: 16/9;
+  }
+
+  video {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: contain;
+  }
+
+  /* ── QUESTION OVERLAY ── */
+  .qoverlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(13,17,23,.95);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 24px;
+    z-index: 30;
+    animation: fadeIn .3s ease;
+  }
+  .qoverlay.active { display: flex; }
+  @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+
+  .q-num {
+    font-size: .7rem;
+    font-weight: 700;
+    letter-spacing: 2.5px;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .q-text {
+    font-family: 'Fraunces', serif;
+    font-size: clamp(1rem, 2.4vw, 1.3rem);
+    text-align: center;
+    line-height: 1.55;
+    margin-bottom: 24px;
+    max-width: 600px;
+  }
+  .q-opts {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    max-width: 520px;
+  }
+  .q-opt {
+    background: var(--surface2);
+    border: 1.5px solid #30363d;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: .9rem;
+    padding: 12px 18px;
+    border-radius: 10px;
+    cursor: pointer;
+    text-align: left;
+    transition: all .18s;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .q-opt .letra {
+    background: #30363d;
+    color: var(--muted);
+    font-weight: 700;
+    font-size: .75rem;
+    min-width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all .18s;
+  }
+  .q-opt:hover { border-color: var(--accent); background: #1e1c06; }
+  .q-opt:hover .letra { background: var(--accent); color: #000; }
+  .q-opt.correct { border-color: var(--green); background: #052e16; color: var(--green); }
+  .q-opt.correct .letra { background: var(--green); color: #000; }
+  .q-opt.wrong { border-color: var(--danger); background: #2d0a0a; color: var(--danger); }
+  .q-opt.wrong .letra { background: var(--danger); color: #fff; }
+  .q-opt:disabled { cursor: default; }
+
+  .q-fb {
+    margin-top: 16px;
+    font-size: .88rem;
+    color: var(--muted);
+    text-align: center;
+    min-height: 20px;
+    max-width: 500px;
+    line-height: 1.4;
+  }
+  .q-fb.ok { color: var(--green); }
+  .q-fb.no { color: var(--danger); }
+
+  .q-cont {
+    margin-top: 20px;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: 10px;
+    padding: 12px 34px;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 700;
+    font-size: .92rem;
+    cursor: pointer;
+    display: none;
+    transition: opacity .2s;
+  }
+  .q-cont:hover { opacity: .85; }
+
+  /* ── PROGRESS ── */
+  .prog-wrap {
+    padding: 14px 20px 0;
+    cursor: pointer;
+  }
+  .prog-track {
+    height: 5px;
+    background: var(--surface2);
+    border-radius: 99px;
+    position: relative;
+    overflow: visible;
+  }
+  .prog-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 99px;
+    width: 0%;
+    transition: width .1s linear;
+    pointer-events: none;
+  }
+  .qmark {
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid var(--bg);
+    z-index: 2;
+  }
+
+  /* ── CONTROLS ── */
+  .controls {
+    display: flex;
+    align-items: center;
+    padding: 14px 20px 18px;
+    gap: 0;
+  }
+  .ctrl-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .cbtn {
+    background: var(--surface2);
+    border: 1.5px solid #30363d;
+    border-radius: 10px;
+    color: var(--muted);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 8px 13px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: .68rem;
+    font-weight: 600;
+    transition: all .18s;
+    min-width: 54px;
+  }
+  .cbtn:hover { background: var(--surface); border-color: var(--accent); color: var(--accent); }
+  .cbtn:active { transform: scale(.93); }
+  .cbtn.play {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #000;
+    padding: 10px 18px;
+    font-size: .75rem;
+    font-weight: 700;
+    min-width: 64px;
+  }
+  .cbtn.play:hover { background: var(--accent2); border-color: var(--accent2); }
+
+  .ctrl-time {
+    margin-left: auto;
+    font-size: .8rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ── DOTS ── */
+  .qdots {
+    display: flex;
+    gap: 8px;
+    padding: 0 20px 16px;
+    align-items: center;
+  }
+  .qdot {
+    width: 9px; height: 9px;
+    border-radius: 50%;
+    background: var(--surface2);
+    border: 1.5px solid #30363d;
+    transition: all .3s;
+    position: relative;
+  }
+  .qdot.done { background: var(--accent); border-color: var(--accent); }
+  .qlabel { font-size: .73rem; color: var(--muted); margin-left: 4px; }
+
+  /* ── ERROR MSG ── */
+  #errMsg {
+    display: none;
+    background: #2d0a0a;
+    border: 1px solid var(--danger);
+    color: var(--danger);
+    font-size: .85rem;
+    padding: 14px 20px;
+    border-radius: 10px;
+    margin: 16px 20px;
+    line-height: 1.5;
+  }
+</style>
+</head>
+<body>
+
+<h1>Mejorar la Comprensión Lectora</h1>
+
+<div class="player-wrap">
+  <div class="video-container">
+
+    <video id="vid" preload="auto" playsinline>
+      <source src="Video.mp4" type="video/mp4">
+    </video>
+
+    <!-- OVERLAY DE PREGUNTAS -->
+    <div class="qoverlay" id="qOverlay">
+      <div class="q-num" id="qNum">Pregunta 1 de 3</div>
+      <div class="q-text" id="qText"></div>
+      <div class="q-opts" id="qOpts"></div>
+      <div class="q-fb" id="qFb"></div>
+      <button class="q-cont" id="qCont" onclick="resume()">Continuar ▶</button>
+    </div>
+  </div>
+
+  <!-- MENSAJE DE ERROR si el video no carga -->
+  <div id="errMsg">
+    ⚠️ El video no se encontró. Asegúrate de que el archivo
+    <strong>Mejorar_Comprensión_Lectora (1).mp4</strong>
+    esté en la misma carpeta que este HTML.
+  </div>
+
+  <!-- BARRA DE PROGRESO -->
+  <div class="prog-wrap" id="progWrap">
+    <div class="prog-track" id="progTrack">
+      <div class="prog-fill" id="progFill"></div>
+    </div>
+  </div>
+
+  <!-- CONTROLES -->
+  <div class="controls">
+    <div class="ctrl-left">
+
+      <!-- ATRASAR 3s -->
+      <button class="cbtn" onclick="skip(-3)" title="Atrasar 3 segundos">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="1 4 1 10 7 10"/>
+          <path d="M3.51 15a9 9 0 1 0 .49-4.5"/>
+        </svg>
+        −3s
+      </button>
+
+      <!-- PLAY / PAUSA -->
+      <button class="cbtn play" onclick="togglePlay()">
+        <svg id="pIcon" width="19" height="19" viewBox="0 0 24 24" fill="currentColor">
+          <polygon points="5,3 19,12 5,21"/>
+        </svg>
+        <span id="pLbl">Play</span>
+      </button>
+
+      <!-- ADELANTAR 5s -->
+      <button class="cbtn" onclick="skip(5)" title="Adelantar 5 segundos">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="23 4 23 10 17 10"/>
+          <path d="M20.49 15a9 9 0 1 1-.49-4.5"/>
+        </svg>
+        +5s
+      </button>
+
+    </div>
+    <div class="ctrl-time" id="ctrlTime">0:00 / 0:00</div>
+  </div>
+
+  <!-- PUNTOS DE PREGUNTAS -->
+  <div class="qdots">
+    <div class="qdot" id="d0" title="Pregunta 1"></div>
+    <div class="qdot" id="d1" title="Pregunta 2"></div>
+    <div class="qdot" id="d2" title="Pregunta 3"></div>
+    <span class="qlabel">Preguntas de comprensión</span>
+  </div>
+</div>
+
+<script>
+// ── PREGUNTAS (3 opciones cada una) ─────────────────────────────────────────
+const QS = [
+  {
+    t: "¿Cuál es el primer paso recomendado para mejorar la comprensión lectora?",
+    opts: [
+      { l: "Leer rápidamente sin detenerse para terminar cuanto antes", c: false },
+      { l: "Leer el título y formularse preguntas previas sobre el texto", c: true },
+      { l: "Subrayar todas las palabras sin importar su relevancia", c: false }
+    ],
+    ok: "¡Correcto! Activar el conocimiento previo con preguntas ayuda a enfocar la atención desde el inicio.",
+    no: "No exactamente. El primer paso clave es leer el título y hacerse preguntas previas para preparar la mente."
+  },
+  {
+    t: "¿Por qué es importante identificar la idea principal de cada párrafo?",
+    opts: [
+      { l: "Para poder copiar el texto más fácilmente", c: false },
+      { l: "Para contar cuántas oraciones tiene cada párrafo", c: false },
+      { l: "Porque ayuda a comprender la estructura y el mensaje central del texto", c: true }
+    ],
+    ok: "¡Excelente! Identificar la idea principal en cada párrafo organiza la comprensión global del texto.",
+    no: "Recuerda: la idea principal nos permite captar la estructura y el mensaje esencial que el autor quiere transmitir."
+  },
+  {
+    t: "¿Qué estrategia ayuda a retener mejor la información después de leer?",
+    opts: [
+      { l: "Releer el texto completo varias veces seguidas", c: false },
+      { l: "Elaborar un resumen o mapa mental con las ideas clave", c: true },
+      { l: "Memorizar el texto palabra por palabra", c: false }
+    ],
+    ok: "¡Muy bien! Resumir o crear mapas mentales consolida la información en la memoria a largo plazo.",
+    no: "La estrategia más efectiva es elaborar un resumen o mapa mental, no releer ni memorizar textualmente."
+  }
+];
+
+// ── REFERENCIAS DOM ──────────────────────────────────────────────────────────
+const vid       = document.getElementById('vid');
+const progFill  = document.getElementById('progFill');
+const progTrack = document.getElementById('progTrack');
+const ctrlTime  = document.getElementById('ctrlTime');
+const qOverlay  = document.getElementById('qOverlay');
+const pIcon     = document.getElementById('pIcon');
+const pLbl      = document.getElementById('pLbl');
+const errMsg    = document.getElementById('errMsg');
+
+// ── ESTADO ───────────────────────────────────────────────────────────────────
+let qtimes    = [];
+let triggered = [false, false, false];
+
+// ── HELPERS ──────────────────────────────────────────────────────────────────
+function ready() {
+  return vid.readyState >= 1 && isFinite(vid.duration) && vid.duration > 0;
+}
+function fmt(s) {
+  if (!isFinite(s) || isNaN(s) || s < 0) return '0:00';
+  return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+}
+
+// ── VIDEO EVENTS ─────────────────────────────────────────────────────────────
+vid.addEventListener('error', () => { errMsg.style.display = 'block'; });
+
+vid.addEventListener('loadedmetadata', () => {
+  if (!ready()) return;
+  errMsg.style.display = 'none';
+  const d = vid.duration;
+  qtimes = [d * 0.25, d * 0.55, d * 0.85];
+  // Dibujar marcadores en la barra
+  qtimes.forEach(t => {
+    const m = document.createElement('div');
+    m.className = 'qmark';
+    m.style.left = (t / d * 100) + '%';
+    progTrack.appendChild(m);
+  });
+  updateTime();
+});
+
+vid.addEventListener('play', () => {
+  pIcon.innerHTML = '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';
+  pLbl.textContent = 'Pausa';
+});
+vid.addEventListener('pause', () => {
+  pIcon.innerHTML = '<polygon points="5,3 19,12 5,21"/>';
+  pLbl.textContent = 'Play';
+});
+
+vid.addEventListener('timeupdate', () => {
+  if (!ready()) return;
+  updateTime();
+  checkQ();
+});
+
+// ── CONTROLES ────────────────────────────────────────────────────────────────
+function togglePlay() { vid.paused ? vid.play() : vid.pause(); }
+
+function skip(n) {
+  if (!ready()) return;
+  const t = vid.currentTime + n;
+  vid.currentTime = Math.max(0, Math.min(vid.duration, t));
+}
+
+// Click en barra de progreso
+document.getElementById('progWrap').addEventListener('click', e => {
+  if (!ready()) return;
+  const r = progTrack.getBoundingClientRect();
+  const ratio = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+  const t = ratio * vid.duration;
+  if (isFinite(t)) vid.currentTime = t;
+});
+
+// ── TIEMPO ───────────────────────────────────────────────────────────────────
+function updateTime() {
+  ctrlTime.textContent = fmt(vid.currentTime) + ' / ' + fmt(vid.duration || 0);
+  if (ready()) progFill.style.width = (vid.currentTime / vid.duration * 100) + '%';
+}
+
+// ── PREGUNTAS ────────────────────────────────────────────────────────────────
+function checkQ() {
+  for (let i = 0; i < qtimes.length; i++) {
+    if (!triggered[i] && vid.currentTime >= qtimes[i]) {
+      triggered[i] = true;
+      showQ(i);
+      return;
+    }
+  }
+}
+
+function showQ(idx) {
+  vid.pause();
+  const q = QS[idx];
+  const letras = ['A', 'B', 'C'];
+
+  document.getElementById('qNum').textContent = `Pregunta ${idx + 1} de ${QS.length}`;
+  document.getElementById('qText').textContent = q.t;
+  document.getElementById('qFb').textContent = '';
+  document.getElementById('qFb').className = 'q-fb';
+  document.getElementById('qCont').style.display = 'none';
+
+  const c = document.getElementById('qOpts');
+  c.innerHTML = '';
+  q.opts.forEach((o, oi) => {
+    const b = document.createElement('button');
+    b.className = 'q-opt';
+    b.innerHTML = `<span class="letra">${letras[oi]}</span>${o.l}`;
+    b.onclick = () => answer(idx, oi);
+    c.appendChild(b);
+  });
+
+  qOverlay.classList.add('active');
+}
+
+function answer(qi, oi) {
+  const q = QS[qi];
+  const btns = document.querySelectorAll('.q-opt');
+  btns.forEach(b => b.disabled = true);
+
+  const ok = q.opts[oi].c;
+  btns[oi].classList.add(ok ? 'correct' : 'wrong');
+
+  if (!ok) {
+    q.opts.forEach((o, i) => { if (o.c) btns[i].classList.add('correct'); });
+  }
+
+  const fb = document.getElementById('qFb');
+  fb.textContent = ok ? q.ok : q.no;
+  fb.className = 'q-fb ' + (ok ? 'ok' : 'no');
+
+  document.getElementById('d' + qi).classList.add('done');
+  document.getElementById('qCont').style.display = 'block';
+}
+
+function resume() {
+  qOverlay.classList.remove('active');
+  vid.play();
+}
+</script>
+</body>
+</html>
